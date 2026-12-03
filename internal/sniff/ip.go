@@ -58,5 +58,9 @@ func ForCollector(b []byte) bool {
 	}
 	sport := int(b[ihl])<<8 | int(b[ihl+1])
 	dport := int(b[ihl+2])<<8 | int(b[ihl+3])
-	return sport == CollectorPort || dport == CollectorPort
+	return sport == CollectorPort || dport == CollectorPort || sport == LoginPort || dport == LoginPort
 }
+
+// LoginPort — сервер входа. Сборщик его пакеты не разбирает, только узнаёт по
+// адресу сервер игры (игровые серверы бывают на новых, незнакомых адресах).
+const LoginPort = 5055

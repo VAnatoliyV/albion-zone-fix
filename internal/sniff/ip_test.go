@@ -60,8 +60,12 @@ func TestForCollector(t *testing.T) {
 	if !ForCollector(ipv4UDP(srv, me, 5056, 51000, []byte{1})) || !ForCollector(ipv4UDP(me, srv, 51000, 5056, nil)) {
 		t.Fatal("UDP 5056 в обе стороны нужен сборщику")
 	}
-	if ForCollector(ipv4UDP(srv, me, 5055, 51000, []byte{1})) {
-		t.Fatal("5055 сборщик не слушает")
+	// 5055 (сервер входа) теперь тоже идёт сборщику: по нему он узнаёт сервер игры
+	if !ForCollector(ipv4UDP(srv, me, 5055, 51000, []byte{1})) {
+		t.Fatal("5055 нужен сборщику, чтобы узнать сервер")
+	}
+	if ForCollector(ipv4UDP(srv, me, 443, 51000, []byte{1})) {
+		t.Fatal("чужие порты сборщику не нужны")
 	}
 	tcp := ipv4UDP(srv, me, 5056, 51000, nil)
 	tcp[9] = 6
