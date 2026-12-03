@@ -49,7 +49,7 @@ func TestRegion(t *testing.T) {
 			t.Errorf("Region(%q)=%q, ждал %q", addr, got, want)
 		}
 	}
-	if !RegionOK("") || !RegionOK("europe") || !RegionOK("americas") || RegionOK("asia") {
+	if !RegionOK("") || !RegionOK("europe") || !RegionOK("americas") || !RegionOK("asia") || RegionOK("mars") {
 		t.Fatal("RegionOK")
 	}
 }
@@ -70,7 +70,8 @@ func TestDecide(t *testing.T) {
 		{"город → дорога", pp(eu("0000")), eu("TNL-002"), OK},
 		{"сервер неизвестен", pp(Place{Zone: "TNL-001"}), Place{Zone: "TNL-002"}, OK},
 		{"Америка — своя карта", pp(Place{"TNL-001", "americas"}), Place{"TNL-002", "americas"}, OK},
-		{"Азия, прошлая неизвестна", pp(Place{"TNL-001", ""}), Place{"TNL-002", "asia"}, NotEurope},
+		{"Азия — своя карта (с 12.2026)", pp(Place{"TNL-001", "asia"}), Place{"TNL-002", "asia"}, OK},
+		{"незнакомый сервер", pp(Place{"TNL-001", ""}), Place{"TNL-002", "mars"}, NotEurope},
 		{"сменил сервер", pp(Place{"TNL-001", "americas"}), eu("TNL-002"), MixedRegion},
 		{"не дороги", pp(eu("0000")), eu("0004"), NotRoad},
 		{"нет в справочнике", pp(eu("TNL-001")), eu("ZZZ-9"), Unknown},
@@ -118,13 +119,13 @@ func TestJSCodeAndURLs(t *testing.T) {
 			t.Errorf("JSCode(%q)=%q, ждал %q", in, got, want)
 		}
 	}
-	if MapURL("TNL-001", "europe") != "https://vanatoliyv.github.io/albion-craft-profit/#map/here=TNL-001" || MapURL("TNL-001", "") != MapURL("TNL-001", "europe") {
+	if MapURL("TNL-001", "europe") != "https://vanatoliyv.github.io/albion-craft-profit/?srv=europe#map/here=TNL-001" || MapURL("TNL-001", "") != MapURL("TNL-001", "europe") {
 		t.Fatal(MapURL("TNL-001", ""))
 	}
-	if MapURL("", "") != "https://vanatoliyv.github.io/albion-craft-profit/#map" || MapURL("'", "") != MapURL("", "") {
+	if MapURL("", "") != "https://vanatoliyv.github.io/albion-craft-profit/?srv=europe#map" || MapURL("'", "") != MapURL("", "") {
 		t.Fatal(MapURL("", ""))
 	}
-	if MapURL("TNL-001", "americas") != "https://vanatoliyv.github.io/albion-avalon-na/#here=TNL-001" || MapURL("", "americas") != "https://vanatoliyv.github.io/albion-avalon-na/" {
+	if MapURL("TNL-001", "americas") != "https://vanatoliyv.github.io/albion-craft-profit/?srv=americas#map/here=TNL-001" || MapURL("", "asia") != "https://vanatoliyv.github.io/albion-craft-profit/?srv=asia#map" {
 		t.Fatal(MapURL("TNL-001", "americas"))
 	}
 	if HereJS("TNL-001") != "window.avalonHere && window.avalonHere('TNL-001')" || HereJS("');") != "" {

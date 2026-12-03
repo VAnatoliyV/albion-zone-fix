@@ -25,9 +25,6 @@ const ServerURL = "https://129-80-180-213.sslip.io"
 // SiteURL — сайт с разделом «Карта Авалона».
 const SiteURL = "https://vanatoliyv.github.io/albion-craft-profit/"
 
-// AmericasURL — карта Авалона американского сервера, отдельный сайт.
-const AmericasURL = "https://vanatoliyv.github.io/albion-avalon-na/"
-
 // Zone — зона из справочника сайта и сервера (zones.json).
 type Zone struct {
 	Code string `json:"code"`
@@ -102,9 +99,9 @@ func Region(addr string) string {
 	return ""
 }
 
-// RegionOK — с этого сервера можно слать на карту: у Европы и Америки свои
-// карты, неизвестный сервер (старые записи) считается Европой. Азии нет.
-func RegionOK(r string) bool { return r == "" || r == "europe" || r == "americas" }
+// RegionOK — с этого сервера можно слать на карту: у каждого сервера игры своя
+// карта (с декабря 2026 и у Азии), неизвестный сервер (старые записи) считается Европой.
+func RegionOK(r string) bool { return r == "" || r == "europe" || r == "americas" || r == "asia" }
 
 // Place — где игрок: код зоны и сервер игры.
 type Place struct {
@@ -211,17 +208,14 @@ func JSCode(code string) string {
 	return sb.String()
 }
 
-// MapURL — карта своего сервера с подсвеченной зоной: Европа — раздел #map
-// основного сайта, Америка — отдельный сайт.
+// MapURL — карта своего сервера с подсвеченной зоной: раздел #map основного сайта,
+// сервер игры выбирается параметром ?srv= (с декабря 2026 там карты всех трёх серверов).
 func MapURL(code, region string) string {
 	c := JSCode(code)
-	if region == "americas" {
-		if c == "" {
-			return AmericasURL
-		}
-		return AmericasURL + "#here=" + c
+	if region == "" {
+		region = "europe"
 	}
-	u := SiteURL + "#map"
+	u := SiteURL + "?srv=" + region + "#map"
 	if c != "" {
 		u += "/here=" + c
 	}

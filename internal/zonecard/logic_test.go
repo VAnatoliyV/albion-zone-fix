@@ -93,7 +93,7 @@ func TestByButton(t *testing.T) {
 	}{
 		{"нет времени", noTime, here, WhyNoTime},
 		{"не знаю где", ok, nil, WhyNoPlace},
-		{"не Европа", ok, &avalon.Place{Zone: "TNL-001", Region: "asia"}, WhyNotEurope},
+		{"незнакомый сервер", ok, &avalon.Place{Zone: "TNL-001", Region: "mars"}, WhyNotEurope}, // Азия с 12.2026 — своя карта
 		{"сомнительно", Result{Tooltip: ok.Tooltip, Matches: d.Similar("Secent-Ai Qinsom", 3), At: at}, here, WhyDoubt},
 		{"тот же", ok, &avalon.Place{Zone: "TNL-164"}, WhySame},
 	}
