@@ -14,3 +14,4 @@ onnxruntime-ThirdPartyNotices.txt  https://github.com/microsoft/onnxruntime/rele
 # латиница), в ONNX от RapidOCR 3.10.0 (Apache-2.0); адрес и SHA256 — из
 # rapidocr/default_models.yaml.
 eslav_PP-OCRv5_rec_mobile.onnx  https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx  08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab  -  08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab
+PP-OCRv6_rec_small.onnx  https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx  6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884  -  6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884

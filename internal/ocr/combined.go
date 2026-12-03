@@ -12,8 +12,10 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"albionzonefix/internal/paddle"
+	"albionzonefix/internal/zonecard"
 )
 
 // Reader — своё распознавание строк (paddle.Engine; в тестах — подделка).
@@ -57,6 +59,8 @@ type Combined struct {
 	loadErr error
 	unavail sync.Once
 	needVC  atomic.Bool // не загрузилось: нет VC++ runtime
+	has6    bool        // загружена и PP-OCRv6 (ModelV6); пишется только в load
+	hints6  *Hints      // подсказки для словаря v6 (свой кэш, Hints кэширует под словарь)
 
 	mu        sync.Mutex
 	broken    string      // своё распознавание сломалось (паника) — больше не зовём
@@ -82,6 +86,13 @@ const (
 // Model — модель распознавания: восточнославянская читает и кириллицу, и
 // латиницу (английский клиент тоже).
 const Model = paddle.ModelEslav
+
+// ModelV6 — PP-OCRv6 small: латиницу читает точнее (на мелком размытом
+// тексте сырое название 63% против 45% у v5), кириллицы не знает. Читает
+// первой: нашла признак портала — клиент на латинице, её строк хватает.
+// Не нашла (русский клиент) — строки v5, а название зоны — от v6, если она
+// узнала его по справочнику. Нет файла — всё как раньше, только v5.
+const ModelV6 = paddle.ModelV6
 
 // Files — есть ли файлы своего распознавания (библиотека и модель).
 func (c *Combined) Files() bool {
@@ -144,9 +155,12 @@ func warmImage() *image.RGBA {
 
 // readResult — итог одного распознавания; bad — паника внутри.
 type readResult struct {
-	ts  []paddle.Text
-	err error
-	bad any
+	ts    []paddle.Text
+	lines []string // строки с подсказками и названием от v6
+	notes []string // что поменяли подсказки (в журнал)
+	model string   // чьи строки: v5, v6, v5+v6 (пусто — только v5, как раньше)
+	err   error
+	bad   any
 }
 
 // run — одно распознавание с перехватом паники.
@@ -156,8 +170,116 @@ func (c *Combined) run(eng Reader, img *image.RGBA) (r readResult) {
 			r = readResult{bad: fmt.Sprintf("%v\n%s", v, debug.Stack())}
 		}
 	}()
+	if !c.has6 {
+		r.ts, r.err = eng.Read(img, Model)
+		r.lines, r.notes = c.refine(eng, r.ts, Model, c.Hints)
+		return r
+	}
+	ts6, err := eng.Read(img, ModelV6)
+	if err != nil {
+		r.err = err
+		return r
+	}
+	lines6, notes6 := c.refine(eng, ts6, ModelV6, c.hints6)
+	if len(ts6) > 0 && zonecard.HasMarker(lines6) {
+		r.ts, r.lines, r.notes, r.model = ts6, lines6, notes6, "v6"
+		return r
+	}
 	r.ts, r.err = eng.Read(img, Model)
+	if r.err != nil {
+		return r
+	}
+	r.lines, r.notes = c.refine(eng, r.ts, Model, c.Hints)
+	r.model = "v5"
+	if c.Hints != nil {
+		var note string
+		if r.lines, note = MergeName(r.lines, lines6, c.Hints.Names); note != "" {
+			r.notes = append(r.notes, note)
+			r.model = "v5+v6"
+		}
+	}
+	if len(r.ts) == 0 && len(ts6) > 0 {
+		r.ts, r.lines, r.notes, r.model = ts6, lines6, notes6, "v6"
+	}
 	return r
+}
+
+// refine — строки с подсказками по справочнику (h == nil — как прочитано).
+func (c *Combined) refine(eng Reader, ts []paddle.Text, model string, h *Hints) ([]string, []string) {
+	if h == nil || len(ts) == 0 {
+		return paddle.Lines(ts), nil
+	}
+	ce, ok := eng.(interface {
+		Chars(string) ([]string, error)
+	})
+	if !ok {
+		return paddle.Lines(ts), nil
+	}
+	chars, err := ce.Chars(model)
+	if err != nil {
+		return paddle.Lines(ts), nil
+	}
+	return h.Refine(ts, chars)
+}
+
+// MergeName — строки base (модель с кириллицей) с названием зоны из other
+// (v6): если в other есть строка, точно равная названию из names, она
+// заменяет название в base — строку-название или строку сразу после
+// признака портала (если та похожа на название: латиница без цифр), иначе
+// вставляется после признака. Нет признака в base — base как есть.
+// note — что поменялось ("" — ничего).
+func MergeName(base, other, names []string) ([]string, string) {
+	known := make(map[string]bool, len(names))
+	for _, n := range names {
+		known[n] = true
+	}
+	n6 := ""
+	for _, l := range other {
+		if known[l] {
+			n6 = l
+			break
+		}
+	}
+	if n6 == "" {
+		return base, ""
+	}
+	out := append([]string(nil), base...)
+	for i, l := range out {
+		if known[l] {
+			if l == n6 {
+				return out, ""
+			}
+			out[i] = n6
+			return out, fmt.Sprintf("название от v6: «%s» → %s", l, n6)
+		}
+	}
+	idx := zonecard.MarkerIndex(out)
+	if idx < 0 {
+		return base, ""
+	}
+	if idx+1 < len(out) && nameLike(out[idx+1]) {
+		was := out[idx+1]
+		out[idx+1] = n6
+		return out, fmt.Sprintf("название от v6: «%s» → %s", was, n6)
+	}
+	out = append(out[:idx+1], append([]string{n6}, out[idx+1:]...)...)
+	return out, "название от v6: " + n6
+}
+
+// nameLike — строка похожа на название зоны: есть буквы, нет цифр и кириллицы.
+func nameLike(s string) bool {
+	letters := 0
+	for _, r := range s {
+		switch {
+		case r >= '0' && r <= '9':
+			return false
+		case r >= 0x400 && r <= 0x4FF:
+			return false
+		case unicode.IsLetter(r):
+			letters++
+		}
+	}
+	return letters >= 3
 }
 
 // begin запускает загрузку (один раз, в своей горутине) и отдаёт канал её
@@ -203,6 +325,18 @@ func (c *Combined) load() {
 	if err == nil {
 		err = eng.Load(Model)
 	}
+	if err == nil {
+		if _, e := os.Stat(filepath.Join(c.Dir, ModelV6)); e == nil {
+			if e = eng.Load(ModelV6); e == nil {
+				c.has6 = true
+				if c.Hints != nil {
+					c.hints6 = &Hints{Names: c.Hints.Names, TimeRunes: c.Hints.TimeRunes}
+				}
+			} else {
+				c.logf("OCR: %s не загрузилась, только %s: %v", ModelV6, Model, e)
+			}
+		}
+	}
 	if err != nil {
 		c.loadErr = err
 		c.logf("OCR: своё распознавание не загружено: %v", err)
@@ -213,7 +347,11 @@ func (c *Combined) load() {
 		return
 	}
 	c.eng = eng
-	c.logf("OCR: своё распознавание готово (onnxruntime %s, %s) за %v", eng.Version(), Model, time.Since(t0).Round(time.Millisecond))
+	models := Model
+	if c.has6 {
+		models += " + " + ModelV6
+	}
+	c.logf("OCR: своё распознавание готово (onnxruntime %s, %s) за %v", eng.Version(), models, time.Since(t0).Round(time.Millisecond))
 }
 
 // engine — движок, если загрузка кончилась за wait (запускает её, если ещё
@@ -397,19 +535,12 @@ func (c *Combined) read(path string) (lines []string, took time.Duration, err er
 	if len(r.ts) == 0 {
 		return nil, 0, errFallback{"своё распознавание ничего не прочитало"}
 	}
-	lines = paddle.Lines(r.ts)
-	if c.Hints != nil {
-		if ce, ok := eng.(interface {
-			Chars(string) ([]string, error)
-		}); ok {
-			if chars, err := ce.Chars(Model); err == nil {
-				var notes []string
-				lines, notes = c.Hints.Refine(r.ts, chars)
-				if len(notes) > 0 {
-					c.logf("OCR: по справочнику: %s", strings.Join(notes, "; "))
-				}
-			}
-		}
+	lines = r.lines
+	if len(r.notes) > 0 {
+		c.logf("OCR: по справочнику: %s", strings.Join(r.notes, "; "))
+	}
+	if r.model != "" {
+		c.logf("OCR: строки от %s", r.model)
 	}
 	c.mu.Lock()
 	c.lastImg, c.lastLines = img, lines

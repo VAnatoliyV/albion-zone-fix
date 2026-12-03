@@ -115,6 +115,10 @@ func fuzzyContains(s, pat string, k int) bool {
 // язык OCR, на котором тултип прочитан).
 func HasMarker(lines []string) bool { return markerIndex(lines) >= 0 }
 
+// MarkerIndex — номер строки признака портала в lines (пустые строки
+// считаются), -1 — нет.
+func MarkerIndex(lines []string) int { return markerIndex(lines) }
+
 // markerIndex — строка признака: сначала строгий признак на любой строке,
 // потом искажённый (garbledMarker; хвосту «Авалона» без предлога нужно
 // строгое время в снимке). -1 — нет.

@@ -123,6 +123,24 @@ func TestReadRealTooltips(t *testing.T) {
 	}
 }
 
+// PP-OCRv6 на настоящих снимках русского клиента: название зоны (латиница)
+// читает верно, где v5 путает «l» и «i» («Fleos-Aiuttum»).
+func TestReadRealTooltipsV6(t *testing.T) {
+	en := testEngine(t)
+	if err := en.Load(ModelV6); err != nil {
+		t.Skip(err)
+	}
+	for file, want := range map[string]string{"zone-capture-doubt.png": "Pasos-Avosam", "zone-capture.png": "Fleos-Aluttum"} {
+		ts, err := en.Read(tooltipOf(t, file, 2), ModelV6)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lines := Lines(ts); !hasLine(lines, want) {
+			t.Errorf("%s: нет %q в %q", file, want, lines)
+		}
+	}
+}
+
 // Английский клиент: восточнославянская модель читает и его — отдельная
 // английская не нужна. Снимков английского клиента нет: тултипы нарисованы
 // (Arial, размеры как у игры на 1080p).

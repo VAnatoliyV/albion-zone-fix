@@ -1,6 +1,6 @@
-eslav_PP-OCRv5_rec_mobile.onnx — модель распознавания строк PaddleOCR PP-OCRv5
-(https://github.com/PaddlePaddle/PaddleOCR; права на веса — Baidu и авторы
-PaddlePaddle), переведена в ONNX проектом RapidOCR
+eslav_PP-OCRv5_rec_mobile.onnx и PP-OCRv6_rec_small.onnx — модели распознавания
+строк PaddleOCR PP-OCRv5 и PP-OCRv6 (https://github.com/PaddlePaddle/PaddleOCR;
+права на веса — Baidu и авторы PaddlePaddle), переведены в ONNX проектом RapidOCR
 (https://github.com/RapidAI/RapidOCR, Copyright (c) 2021 RapidOCR Authors).
 Файл положен без изменений. Лицензия обеих частей — Apache License 2.0, текст ниже.
 
